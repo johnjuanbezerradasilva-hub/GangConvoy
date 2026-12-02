@@ -1,0 +1,55 @@
+
+name: Build GangConvoy
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        run: |
+          sdkmanager "ndk;27.2.12479018"
+
+      - name: Get AML headers
+        run: |
+          git clone --depth 1 \
+            https://github.com/RusJJ/AndroidModLoader \
+            "$RUNNER_TEMP/AndroidModLoader"
+
+          AML_HEADER=$(find "$RUNNER_TEMP/AndroidModLoader" \
+            -type f -name amlmod.h -print -quit)
+
+          if [ -z "$AML_HEADER" ]; then
+            echo "AML headers not found!"
+            exit 1
+          fi
+
+          mkdir -p jni/mod
+
+          cp -R "$(dirname "$AML_HEADER")/." jni/mod/
+
+      - name: Build plugin
+        run: |
+          "$ANDROID_HOME/ndk/27.2.12479018/ndk-build" \
+            NDK_PROJECT_PATH=. \
+            APP_BUILD_SCRIPT=jni/Android.mk \
+            NDK_APPLICATION_MK=jni/Application.mk
+
+      - name: Upload plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: GangConvoy
+          path: libs/armeabi-v7a/libGangConvoy.so
+          
